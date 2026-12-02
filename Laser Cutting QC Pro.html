@@ -1,0 +1,2004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laser Cutting QC Pro | Sheet Metal Quality Management</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            royal: {
+              950: '#041B4B',
+              900: '#062B73',
+              800: '#083996',
+              700: '#0B4EB8',
+              600: '#0066FF',
+            },
+            gold: {
+              400: '#FFD22E',
+              500: '#F5BE0B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #eef4ff; }
+    ::-webkit-scrollbar-thumb { background: #b7ccf2; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #8baee8; }
+
+    /* Subtle app card elevation matching screenshot */
+    .qc-tile {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      box-shadow: 0 3px 10px rgba(6, 43, 115, 0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+      border: 1px solid #dce7f9;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .qc-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 16px rgba(6, 43, 115, 0.14);
+      border-color: #93b8f5;
+    }
+    .qc-tile:active {
+      transform: scale(0.985);
+    }
+
+    .kpi-approved {
+      background: linear-gradient(135deg, #c9f7cf 0%, #98e8a4 100%);
+      box-shadow: 0 3px 8px rgba(21, 128, 61, 0.14);
+    }
+    .kpi-rejected {
+      background: linear-gradient(135deg, #ffd2d2 0%, #f9b0b0 100%);
+      box-shadow: 0 3px 8px rgba(185, 28, 28, 0.14);
+    }
+    .kpi-pending {
+      background: linear-gradient(135deg, #ffe8a3 0%, #ffd066 100%);
+      box-shadow: 0 3px 8px rgba(180, 83, 9, 0.14);
+    }
+
+    /* Print styling for formal QC Report */
+    @media print {
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #app-shell {
+        max-width: 100% !important;
+        min-height: auto !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-certificate {
+        box-shadow: none !important;
+        border: 1px solid #1e293b !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-200 text-slate-900 font-sans antialiased sm:py-4 sm:px-3 flex justify-center min-h-screen">
+
+  <!-- Toast Banner -->
+  <div id="toast-box" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-dialog" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+      <h3 id="confirm-title" class="text-base font-extrabold text-royal-900">Confirm Action</h3>
+      <p id="confirm-desc" class="text-xs text-slate-600 mt-1.5 leading-relaxed">Are you sure?</p>
+      <div class="flex justify-end gap-2.5 mt-5">
+        <button id="confirm-no" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100">Cancel</button>
+        <button id="confirm-yes" class="px-3.5 py-2 rounded-xl bg-rose-600 text-xs font-bold text-white hover:bg-rose-700">Proceed</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-Out Navigation Drawer -->
+  <div id="drawer-backdrop" onclick="closeDrawer()" class="fixed inset-0 z-40 hidden bg-slate-950/60 backdrop-blur-xs"></div>
+  <aside id="nav-drawer" class="fixed top-0 left-0 z-50 h-full w-72 bg-royal-950 text-white transform -translate-x-full transition-transform duration-250 flex flex-col justify-between shadow-2xl">
+    <div>
+      <div class="p-4 bg-gradient-to-r from-royal-900 to-royal-700 flex items-center justify-between border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow">
+            <!-- Gear + Checkmark SVG -->
+            <svg viewBox="0 0 40 40" class="w-7 h-7">
+              <circle cx="20" cy="20" r="13" fill="none" stroke="#062B73" stroke-width="4" stroke-dasharray="5 3"/>
+              <path d="M13 20.5 L18 25.5 L28 14.5" fill="none" stroke="#16a34a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="font-extrabold text-sm leading-tight">Laser Cutting <span class="text-gold-400">QC Pro</span></div>
+            <div class="text-[10px] text-blue-200">Shop-Floor QA Suite</div>
+          </div>
+        </div>
+        <button onclick="closeDrawer()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+
+      <div id="drawer-menu-list" class="p-2.5 space-y-1 overflow-y-auto max-h-[calc(100vh-130px)]">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <div class="p-3.5 border-t border-white/10 text-[11px] text-blue-200 flex items-center justify-between bg-slate-950/50">
+      <span>Chakan / Pune Shop DB</span>
+      <span class="font-mono text-gold-400 font-bold">v3.0 UI</span>
+    </div>
+  </aside>
+
+  <!-- Share QC Modal -->
+  <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="font-extrabold text-royal-900 text-base flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-black">QC</span>
+          Share QC Summary Report
+        </h3>
+        <button onclick="closeShareModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 mt-2">Ready-to-send inspection summary for WhatsApp, Email, or OEM client update:</p>
+      <textarea id="share-text-area" rows="7" readonly
+        class="mt-3 w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-800 leading-relaxed focus:outline-none"></textarea>
+      <div class="flex gap-2.5 mt-4">
+        <button onclick="copyShareSummary()" class="flex-1 py-2.5 px-3 rounded-xl bg-royal-700 hover:bg-royal-800 text-white text-xs font-bold shadow">
+          Copy Summary Text
+        </button>
+        <button onclick="openWhatsAppShare()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
+          Open WhatsApp
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Mobile-First Application Frame -->
+  <div id="app-shell" class="w-full max-w-[460px] md:max-w-[540px] bg-[#edf3fc] min-h-screen sm:min-h-[92vh] sm:rounded-[30px] shadow-2xl border border-blue-900/20 flex flex-col justify-between overflow-hidden relative">
+
+    <!-- Top Section (Header + Banner on Home, or Sub-Header on Modules) -->
+    <div>
+      <!-- Top Royal Navy Bar (Matches Screenshot 9862.png) -->
+      <header class="bg-gradient-to-r from-royal-950 via-royal-800 to-royal-700 text-white px-4 pt-3.5 pb-4 shadow-md relative z-20">
+        <div class="flex items-center justify-between gap-2">
+          <!-- Hamburger Menu Button -->
+          <button onclick="openDrawer()" aria-label="Open Navigation Menu"
+            class="w-10 h-10 rounded-xl hover:bg-white/10 active:bg-white/20 flex flex-col items-center justify-center gap-1.5 transition shrink-0">
+            <span class="w-5 h-0.5 bg-white rounded-full"></span>
+            <span class="w-5 h-0.5 bg-white rounded-full"></span>
+            <span class="w-5 h-0.5 bg-white rounded-full"></span>
+          </button>
+
+          <!-- Logo + App Title + Subtitle -->
+          <div onclick="navigateTo('home')" class="flex items-center gap-2.5 cursor-pointer select-none min-w-0">
+            <div class="w-11 h-11 rounded-full bg-white flex items-center justify-center shadow-md shrink-0 border-2 border-blue-200/60">
+              <svg viewBox="0 0 48 48" class="w-9 h-9">
+                <!-- Gear teeth -->
+                <path fill="#062B73" d="M21 4h6l1.1 4.2c1.4.4 2.7.9 3.9 1.7l3.7-2.3 4.2 4.2-2.3 3.7c.8 1.2 1.3 2.5 1.7 3.9L44 21v6l-4.2 1.1c-.4 1.4-.9 2.7-1.7 3.9l2.3 3.7-4.2 4.2-3.7-2.3c-1.2.8-2.5 1.3-3.9 1.7L27 44h-6l-1.1-4.2c-1.4-.4-2.7-.9-3.9-1.7l-3.7 2.3-4.2-4.2 2.3-3.7c-.8-1.2-1.3-2.5-1.7-3.9L4 27v-6l4.2-1.1c.4-1.4.9-2.7 1.7-3.9L7.6 12.3l4.2-4.2 3.7 2.3c1.2-.8 2.5-1.3 3.9-1.7L21 4zm3 9a11 11 0 100 22 11 11 0 000-22z"/>
+                <!-- Green Checkmark -->
+                <path d="M16.5 24.5 L22 30 L32.5 18.5" fill="none" stroke="#16a34a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="truncate">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none truncate">
+                Laser Cutting <span class="text-gold-400">QC Pro</span>
+              </h1>
+              <p class="text-[11px] sm:text-xs text-blue-100 font-medium mt-1 truncate">
+                Sheet Metal Quality Management
+              </p>
+            </div>
+          </div>
+
+          <!-- Notification Bell with Badge -->
+          <button onclick="toggleAlertsPanel()" aria-label="Quality Alerts"
+            class="relative w-10 h-10 rounded-full bg-royal-900/80 hover:bg-royal-900 border border-white/20 flex items-center justify-center shadow shrink-0">
+            <svg viewBox="0 0 24 24" class="w-5 h-5 fill-white">
+              <path d="M12 2a6 6 0 00-6 6v3.586l-1.707 1.707A1 1 0 005 15h14a1 1 0 00.707-1.707L18 11.586V8a6 6 0 00-6-6zm0 20a3 3 0 002.829-2H9.171A3 3 0 0012 22z"/>
+            </svg>
+            <span id="bell-count-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-royal-800">
+              3
+            </span>
+          </button>
+        </div>
+
+        <!-- Alerts Dropdown Drawer inside Header -->
+        <div id="alerts-dropdown" class="hidden mt-3 bg-white text-slate-800 rounded-2xl p-3.5 shadow-xl border border-slate-200 text-xs space-y-2">
+          <div class="flex items-center justify-between font-bold text-royal-900 border-b border-slate-100 pb-1.5">
+            <span>Shop-Floor QC Alerts</span>
+            <button onclick="toggleAlertsPanel()" class="text-slate-400 hover:text-slate-700">Close</button>
+          </div>
+          <div class="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">
+            <strong>NCR Hold:</strong> Batch BTH-03 (SS304 Bracket) rejected for hole pitch +0.24mm.
+          </div>
+          <div class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+            <strong>Pending Inspection:</strong> Drawing TAT-2026-108 awaiting First Article check.
+          </div>
+          <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+            <strong>Calibration OK:</strong> Mitutoyo Vernier #VN-04 verified valid till Mar 2027.
+          </div>
+        </div>
+      </header>
+
+      <!-- Hero Banner Strip (Matches "Cut • Bend • Inspect with Confidence" + Laser Sparks) -->
+      <div id="home-hero-banner" class="relative h-28 sm:h-32 overflow-hidden bg-slate-900 border-b border-royal-800/30">
+        <!-- Right Side: Fiber Laser Cutting Head & Sparks SVG Illustration -->
+        <svg viewBox="0 0 420 130" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
+          <defs>
+            <linearGradient id="metalBed" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#1e293b"/>
+              <stop offset="55%" stop-color="#334155"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+            <linearGradient id="laserHeadBody" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#475569"/>
+              <stop offset="50%" stop-color="#cbd5e1"/>
+              <stop offset="100%" stop-color="#334155"/>
+            </linearGradient>
+            <radialGradient id="sparkGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="35%" stop-color="#fde047"/>
+              <stop offset="70%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="leftBlueBanner" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#042466"/>
+              <stop offset="75%" stop-color="#0952C6"/>
+              <stop offset="100%" stop-color="#146EF5"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Sheet metal table background -->
+          <rect width="420" height="130" fill="url(#metalBed)"/>
+          <!-- Sheet metal plate surface -->
+          <polygon points="180,92 420,76 420,130 140,130" fill="#475569" opacity="0.65"/>
+          <line x1="295" y1="88" x2="255" y2="128" stroke="#fde047" stroke-width="2" opacity="0.85"/>
+
+          <!-- Fiber Laser Cutting Nozzle Head -->
+          <rect x="278" y="0" width="34" height="44" rx="4" fill="url(#laserHeadBody)" stroke="#0f172a" stroke-width="1.5"/>
+          <rect x="274" y="14" width="42" height="8" rx="2" fill="#eab308"/>
+          <polygon points="285,44 305,44 298,74 292,74" fill="#94a3b8" stroke="#0f172a" stroke-width="1.2"/>
+
+          <!-- Laser Beam & Spark Burst -->
+          <line x1="295" y1="74" x2="295" y2="90" stroke="#ef4444" stroke-width="3"/>
+          <circle cx="295" cy="90" r="26" fill="url(#sparkGlow)"/>
+          <!-- Spark streaks -->
+          <g stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round">
+            <line x1="295" y1="90" x2="262" y2="76"/>
+            <line x1="295" y1="90" x2="252" y2="95"/>
+            <line x1="295" y1="90" x2="268" y2="112"/>
+            <line x1="295" y1="90" x2="328" y2="74"/>
+            <line x1="295" y1="90" x2="342" y2="92"/>
+            <line x1="295" y1="90" x2="324" y2="110"/>
+          </g>
+          <g stroke="#fffbeb" stroke-width="1.2" stroke-linecap="round">
+            <line x1="295" y1="90" x2="274" y2="66"/>
+            <line x1="295" y1="90" x2="314" y2="65"/>
+            <line x1="295" y1="90" x2="282" y2="118"/>
+            <line x1="295" y1="90" x2="310" y2="118"/>
+          </g>
+
+          <!-- Left Angled Blue Banner Overlay ("Cut • Bend • Inspect with Confidence") -->
+          <polygon points="0,0 245,0 185,130 0,130" fill="url(#leftBlueBanner)"/>
+          <polygon points="238,0 250,0 190,130 178,130" fill="#38bdf8" opacity="0.5"/>
+        </svg>
+
+        <!-- Hero Typography Overlay -->
+        <div class="absolute inset-0 flex flex-col justify-center px-4 sm:px-5 pointer-events-none">
+          <div class="text-white font-extrabold text-base sm:text-lg tracking-tight drop-shadow">
+            Cut <span class="text-sky-300 mx-0.5">•</span> Bend <span class="text-sky-300 mx-0.5">•</span> Inspect
+          </div>
+          <div class="text-gold-400 font-extrabold italic text-lg sm:text-xl leading-tight drop-shadow">
+            with Confidence
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Dynamic View Container -->
+    <main id="view-container" class="flex-1 px-3.5 py-3.5 space-y-3.5 overflow-y-auto">
+      <!-- Rendered dynamically by JS -->
+    </main>
+
+    <!-- Sticky Bottom Navigation Bar (Matches screenshot: Home, Reports, Share QC, About) -->
+    <nav class="sticky bottom-0 z-30 bg-gradient-to-r from-royal-950 via-royal-900 to-royal-800 text-white border-t border-white/15 shadow-2xl no-print">
+      <div class="grid grid-cols-4 text-center">
+        <button id="tab-home" onclick="onBottomTab('home')" class="py-2.5 px-1 flex flex-col items-center justify-center relative text-white">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 fill-current mb-0.5">
+            <path d="M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3l9-8z"/>
+          </svg>
+          <span class="text-[11px] font-bold">Home</span>
+          <span id="tab-home-indicator" class="w-12 h-1 bg-sky-400 rounded-full mt-1"></span>
+        </button>
+
+        <button id="tab-reports" onclick="onBottomTab('reports')" class="py-2.5 px-1 flex flex-col items-center justify-center relative text-blue-200 hover:text-white">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 fill-current mb-0.5">
+            <path d="M5 13h3v8H5v-8zm6-5h3v13h-3V8zm6-5h3v18h-3V3z"/>
+          </svg>
+          <span class="text-[11px] font-semibold">Reports</span>
+          <span id="tab-reports-indicator" class="w-12 h-1 bg-transparent rounded-full mt-1"></span>
+        </button>
+
+        <button id="tab-share" onclick="onBottomTab('share')" class="py-2.5 px-1 flex flex-col items-center justify-center relative text-blue-200 hover:text-white">
+          <div class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black mb-0.5 shadow-xs">
+            QC
+          </div>
+          <span class="text-[11px] font-semibold">Share QC</span>
+          <span id="tab-share-indicator" class="w-12 h-1 bg-transparent rounded-full mt-1"></span>
+        </button>
+
+        <button id="tab-about" onclick="onBottomTab('about')" class="py-2.5 px-1 flex flex-col items-center justify-center relative text-blue-200 hover:text-white">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 fill-current mb-0.5">
+            <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+          </svg>
+          <span class="text-[11px] font-semibold">About</span>
+          <span id="tab-about-indicator" class="w-12 h-1 bg-transparent rounded-full mt-1"></span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * LASER CUTTING QC PRO - PERSISTENT LOCALSTORAGE STATE & SAMPLE DATA
+     * ============================================================================
+     */
+    const DB_KEY = 'laser_cutting_qc_pro_v1';
+
+    const INITIAL_STATE = {
+      shopInfo: {
+        companyName: 'Shivneri Precision Laser & Sheet Metal Pvt. Ltd.',
+        location: 'MIDC Chakan Phase II, Pune, Maharashtra - 410501',
+        gstin: '27AABCS8492K1Z5',
+        isoStandard: 'ISO 9001:2015 & IS 2062 / IS 513',
+        defaultInspector: 'Rajeshwar Patil (QA Lead)',
+        defaultTolerance: 0.15
+      },
+      drawings: [
+        {
+          id: 'DRW-01',
+          drawingNo: 'TAT-2026-104',
+          revision: 'Rev C',
+          partName: 'Chassis Cross Member Bracket',
+          customerName: 'Tata Auto Ancillaries',
+          material: 'CRCA / MS (IS 513)',
+          thickness: 2.5,
+          status: 'Approved',
+          updatedAt: '2026-11-29',
+          notes: '8x Ø11.0mm mounting holes; Burr < 0.05mm; N2 / O2 clean edge.'
+        },
+        {
+          id: 'DRW-02',
+          drawingNo: 'MHD-882-SS',
+          revision: 'Rev B',
+          partName: 'Battery Cooling Manifold Plate',
+          customerName: 'Mahindra Components',
+          material: 'SS304',
+          thickness: 1.5,
+          status: 'Approved',
+          updatedAt: '2026-11-30',
+          notes: 'Nitrogen 14 bar mandatory; protective PVC film intact till bend.'
+        },
+        {
+          id: 'DRW-03',
+          drawingNo: 'BAJ-509-AL',
+          revision: 'Rev A',
+          partName: 'EV Controller Heat Sink Cover',
+          customerName: 'Bajaj Precision Works',
+          material: 'Aluminium 5052',
+          thickness: 3.0,
+          status: 'Pending',
+          updatedAt: '2026-12-01',
+          notes: 'Check corner radius & 90° flange squareness within ±0.5°.'
+        },
+        {
+          id: 'DRW-04',
+          drawingNo: 'KIR-319-MS',
+          revision: 'Rev D',
+          partName: 'Genset Canopy Louver Panel',
+          customerName: 'Kirloskar Panels',
+          material: 'CRCA / MS (IS 513)',
+          thickness: 1.2,
+          status: 'Approved',
+          updatedAt: '2026-12-02',
+          notes: 'High-speed nesting; inspect louver slots for dross.'
+        }
+      ],
+      jobs: [
+        {
+          id: 'JOB-101',
+          jobCode: 'LSR-2612-01',
+          drawingNo: 'TAT-2026-104',
+          partName: 'Chassis Cross Member Bracket',
+          customerName: 'Tata Auto Ancillaries',
+          batchNo: 'BTH-01',
+          qty: 150,
+          okQty: 150,
+          rejQty: 0,
+          status: 'Approved',
+          date: '2026-11-30',
+          laserChecks: {
+            edgeBurr: 'PASS',
+            kerfMm: 0.18,
+            drossFree: 'PASS',
+            scratchFree: 'PASS',
+            flatnessOk: 'PASS',
+            gasNozzleOk: 'PASS',
+            assistGas: 'O2 - 1.6 Bar | Nozzle 1.5mm',
+            remarks: 'Clean cut edge, zero slag on underside.'
+          },
+          dimensions: [
+            { feature: 'Overall Length', nominal: 420.00, tol: 0.25, actual: 420.08 },
+            { feature: 'Mounting Hole Ø11.0 (x4)', nominal: 11.00, tol: 0.10, actual: 11.04 },
+            { feature: 'Hole Pitch X1-X2', nominal: 360.00, tol: 0.15, actual: 360.05 }
+          ],
+          rejectionReason: ''
+        },
+        {
+          id: 'JOB-102',
+          jobCode: 'LSR-2612-02',
+          drawingNo: 'MHD-882-SS',
+          partName: 'Battery Cooling Manifold Plate',
+          customerName: 'Mahindra Components',
+          batchNo: 'BTH-02',
+          qty: 80,
+          okQty: 80,
+          rejQty: 0,
+          status: 'Approved',
+          date: '2026-12-01',
+          laserChecks: {
+            edgeBurr: 'PASS',
+            kerfMm: 0.15,
+            drossFree: 'PASS',
+            scratchFree: 'PASS',
+            flatnessOk: 'PASS',
+            gasNozzleOk: 'PASS',
+            assistGas: 'N2 - 14 Bar | Nozzle 2.0mm',
+            remarks: 'Bright oxide-free SS edge verified.'
+          },
+          dimensions: [
+            { feature: 'Plate Width', nominal: 210.00, tol: 0.20, actual: 210.06 },
+            { feature: 'Port Bore Ø18.0', nominal: 18.00, tol: 0.10, actual: 18.02 }
+          ],
+          rejectionReason: ''
+        },
+        {
+          id: 'JOB-103',
+          jobCode: 'LSR-2612-03',
+          drawingNo: 'BAJ-509-AL',
+          partName: 'EV Controller Heat Sink Cover',
+          customerName: 'Bajaj Precision Works',
+          batchNo: 'BTH-03',
+          qty: 60,
+          okQty: 45,
+          rejQty: 15,
+          status: 'Rejected',
+          date: '2026-12-02',
+          laserChecks: {
+            edgeBurr: 'FAIL',
+            kerfMm: 0.24,
+            drossFree: 'FAIL',
+            scratchFree: 'PASS',
+            flatnessOk: 'PASS',
+            gasNozzleOk: 'PASS',
+            assistGas: 'N2 - 15 Bar | Nozzle 2.0mm',
+            remarks: 'Edge burr & micro-dross on 15 pcs; focal height re-calibrated.'
+          },
+          dimensions: [
+            { feature: 'Cover Length', nominal: 280.00, tol: 0.20, actual: 280.04 },
+            { feature: 'Fastener Hole Ø6.5', nominal: 6.50, tol: 0.10, actual: 6.72 }
+          ],
+          rejectionReason: 'Hole Ø6.5 oversized (+0.22mm) & laser edge burr on 15 pcs'
+        },
+        {
+          id: 'JOB-104',
+          jobCode: 'LSR-2612-04',
+          drawingNo: 'KIR-319-MS',
+          partName: 'Genset Canopy Louver Panel',
+          customerName: 'Kirloskar Panels',
+          batchNo: 'BTH-04',
+          qty: 100,
+          okQty: 0,
+          rejQty: 0,
+          status: 'Pending',
+          date: '2026-12-02',
+          laserChecks: {
+            edgeBurr: 'PASS',
+            kerfMm: 0.16,
+            drossFree: 'PASS',
+            scratchFree: 'PASS',
+            flatnessOk: 'PASS',
+            gasNozzleOk: 'PASS',
+            assistGas: 'O2 - 1.2 Bar | Nozzle 1.5mm',
+            remarks: 'First piece cut complete; final dimensional sign-off pending.'
+          },
+          dimensions: [
+            { feature: 'Panel Height', nominal: 540.00, tol: 0.30, actual: 540.10 },
+            { feature: 'Louver Slot Width', nominal: 12.00, tol: 0.15, actual: 12.04 }
+          ],
+          rejectionReason: ''
+        }
+      ],
+      calibrations: [
+        { id: 'CAL-01', instrument: 'Mitutoyo Digital Vernier (0-300mm)', serialNo: 'VN-04', dueDate: '2027-03-15', status: 'Valid' },
+        { id: 'CAL-02', instrument: 'Pin Gauge Set (1.00 - 20.00mm)', serialNo: 'PG-11', dueDate: '2027-01-20', status: 'Valid' },
+        { id: 'CAL-03', instrument: 'Digital Protractor & Angle Gauge', serialNo: 'AG-07', dueDate: '2026-12-28', status: 'Due Soon' }
+      ]
+    };
+
+    let state = loadState();
+    let activeRoute = 'home';
+    let selectedJobId = state.jobs[0]?.id || 'JOB-101';
+    let dimDraftRows = [
+      { feature: 'Outer Length', nominal: 250.00, tol: 0.20, actual: 250.06 },
+      { feature: 'Mounting Hole Ø8.5', nominal: 8.50, tol: 0.10, actual: 8.53 },
+      { feature: 'Slot Width', nominal: 15.00, tol: 0.15, actual: 15.04 }
+    ];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (!raw) {
+          localStorage.setItem(DB_KEY, JSON.stringify(INITIAL_STATE));
+          return JSON.parse(JSON.stringify(INITIAL_STATE));
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return JSON.parse(JSON.stringify(INITIAL_STATE));
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify(state));
+        updateBellBadge();
+      } catch (e) {
+        showToast('Storage limit reached. Export backup JSON.', 'error');
+      }
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function todayStr() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-400',
+        error: 'bg-rose-900 text-white border-rose-400',
+        info: 'bg-royal-950 text-white border-gold-400'
+      };
+      el.className = `px-4 py-2.5 rounded-xl border-l-4 shadow-xl text-xs font-semibold flex items-center justify-between ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${esc(msg)}</span>`;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function askConfirm(title, desc, onYes) {
+      const dlg = document.getElementById('confirm-dialog');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      dlg.classList.remove('hidden');
+      dlg.classList.add('flex');
+
+      const noBtn = document.getElementById('confirm-no');
+      const yesBtn = document.getElementById('confirm-yes');
+      const cleanup = () => {
+        dlg.classList.add('hidden');
+        dlg.classList.remove('flex');
+        noBtn.onclick = null;
+        yesBtn.onclick = null;
+      };
+      noBtn.onclick = cleanup;
+      yesBtn.onclick = () => { cleanup(); onYes(); };
+    }
+
+    function updateBellBadge() {
+      const rejectedCount = state.jobs.filter(j => j.status === 'Rejected').length;
+      const pendingCount = state.jobs.filter(j => j.status === 'Pending').length;
+      const badge = document.getElementById('bell-count-badge');
+      if (badge) badge.textContent = String(Math.max(1, rejectedCount + pendingCount));
+    }
+
+    function toggleAlertsPanel() {
+      document.getElementById('alerts-dropdown').classList.toggle('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * DRAWER, BOTTOM TABS & NAVIGATION ROUTER
+     * ============================================================================
+     */
+    const ALL_MODULES = [
+      { route: 'home', title: 'Home Dashboard', sub: 'KPI • Quick Modules' },
+      { route: 'drawings', title: 'Drawing Management', sub: 'Upload • Search • Revise' },
+      { route: 'laser', title: 'Laser Cutting Inspection', sub: 'Hole • Dimension • Quality' },
+      { route: 'bending', title: 'Bending Calculator', sub: 'BD • BA • Angle' },
+      { route: 'inspection', title: 'Quality Inspection', sub: 'Hole & Dim Check' },
+      { route: 'rejections', title: 'Rejection Management', sub: 'OK / Rejected Register' },
+      { route: 'qcreport', title: 'QC Report', sub: 'English Certificate' },
+      { route: 'production', title: 'Production Register', sub: 'Batch Log & Status' },
+      { route: 'customers', title: 'Customer Management', sub: 'Customer & Part History' },
+      { route: 'exports', title: 'History & Reports', sub: 'PDF • Excel Report' },
+      { route: 'calibration', title: 'Calibration Register', sub: 'Vernier • Gauge' },
+      { route: 'backup', title: 'Database & Backup', sub: 'Backup • Restore' },
+      { route: 'settings', title: 'Settings', sub: 'Shop & Tolerance' }
+    ];
+
+    function openDrawer() {
+      const list = document.getElementById('drawer-menu-list');
+      list.innerHTML = ALL_MODULES.map(m => {
+        const active = m.route === activeRoute;
+        return `
+          <button onclick="navigateTo('${m.route}'); closeDrawer();"
+            class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between text-xs transition ${
+              active ? 'bg-gold-400 text-slate-950 font-extrabold' : 'hover:bg-white/10 text-blue-100'
+            }">
+            <div>
+              <div class="font-bold">${esc(m.title)}</div>
+              <div class="text-[10px] ${active ? 'text-slate-800' : 'text-blue-300'}">${esc(m.sub)}</div>
+            </div>
+            <span class="text-sm font-bold">›</span>
+          </button>
+        `;
+      }).join('');
+      document.getElementById('nav-drawer').classList.remove('-translate-x-full');
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+    }
+
+    function closeDrawer() {
+      document.getElementById('nav-drawer').classList.add('-translate-x-full');
+      document.getElementById('drawer-backdrop').classList.add('hidden');
+    }
+
+    function setBottomTabStyle(activeTab) {
+      const tabs = ['home', 'reports', 'share', 'about'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const ind = document.getElementById(`tab-${t}-indicator`);
+        if (t === activeTab) {
+          btn.className = 'py-2.5 px-1 flex flex-col items-center justify-center relative text-white';
+          ind.className = 'w-12 h-1 bg-sky-400 rounded-full mt-1';
+        } else {
+          btn.className = 'py-2.5 px-1 flex flex-col items-center justify-center relative text-blue-200 hover:text-white';
+          ind.className = 'w-12 h-1 bg-transparent rounded-full mt-1';
+        }
+      });
+    }
+
+    function onBottomTab(tab) {
+      if (tab === 'home') {
+        setBottomTabStyle('home');
+        navigateTo('home');
+      } else if (tab === 'reports') {
+        setBottomTabStyle('reports');
+        navigateTo('qcreport');
+      } else if (tab === 'share') {
+        setBottomTabStyle('share');
+        openShareModal();
+      } else if (tab === 'about') {
+        setBottomTabStyle('about');
+        navigateTo('about');
+      }
+    }
+
+    function navigateTo(route) {
+      activeRoute = route;
+      const hero = document.getElementById('home-hero-banner');
+      if (hero) {
+        hero.style.display = route === 'home' ? 'block' : 'none';
+      }
+      renderView();
+      document.getElementById('view-container').scrollTop = 0;
+    }
+
+    function subScreenHeader(title, subtitle) {
+      return `
+        <div class="bg-white rounded-2xl px-3.5 py-2.5 border border-blue-200/80 shadow-xs flex items-center justify-between gap-2 no-print">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button onclick="setBottomTabStyle('home'); navigateTo('home');"
+              class="px-2.5 py-1.5 rounded-xl bg-royal-900 hover:bg-royal-800 text-white text-xs font-bold shrink-0 flex items-center gap-1">
+              <span>←</span><span>Home</span>
+            </button>
+            <div class="truncate">
+              <h2 class="text-sm font-extrabold text-royal-950 truncate">${esc(title)}</h2>
+              <p class="text-[10px] text-slate-500 truncate">${esc(subtitle)}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * HOME DASHBOARD (MATCHING REFERENCE SCREENSHOT 9862.PNG)
+     * ============================================================================
+     */
+    function renderHome(container) {
+      const totalJobs = state.jobs.length;
+      const approvedCount = state.jobs.filter(j => j.status === 'Approved').length;
+      const rejectedCount = state.jobs.filter(j => j.status === 'Rejected').length;
+      const pendingCount = state.jobs.filter(j => j.status === 'Pending').length;
+
+      // 12 Tiles in 3x4 Grid matching the visual hierarchy & icons in 9862.png
+      const tiles = [
+        {
+          route: 'drawings',
+          title: 'Drawing Management',
+          sub: 'Upload • Search • Revise',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <rect x="6" y="6" width="36" height="36" rx="4" fill="#1d6ef5"/>
+                  <rect x="10" y="10" width="28" height="28" rx="2" fill="none" stroke="#bfdbfe" stroke-width="1.5"/>
+                  <polyline points="14,31 21,17 28,27 34,21" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polygon points="30,42 42,42 42,30" fill="#93c5fd"/>
+                </svg>`
+        },
+        {
+          route: 'laser',
+          title: 'Laser Cutting Inspection',
+          sub: 'Hole • Dimension • Quality',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <rect x="17" y="4" width="14" height="14" rx="2" fill="#334155"/>
+                  <polygon points="19,18 29,18 26,28 22,28" fill="#64748b"/>
+                  <line x1="24" y1="28" x2="24" y2="37" stroke="#f97316" stroke-width="3"/>
+                  <path d="M16 37 L24 31 L32 37 M19 39 L24 34 L29 39" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+                  <rect x="6" y="38" width="36" height="5" rx="2" fill="#2563eb"/>
+                </svg>`
+        },
+        {
+          route: 'bending',
+          title: 'Bending Calculator',
+          sub: 'BD • BA • Angle',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <rect x="6" y="6" width="36" height="22" rx="3" fill="#cbd5e1"/>
+                  <polygon points="12,10 21,10 18,22 15,22" fill="#1e3a8a"/>
+                  <polygon points="27,10 36,10 33,22 30,22" fill="#1e3a8a"/>
+                  <path d="M9 36 H22 L28 42 H40" fill="none" stroke="#0f172a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>`
+        },
+        {
+          route: 'inspection',
+          title: 'Quality Inspection',
+          sub: 'Hole & Dim Check',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <circle cx="21" cy="20" r="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="3.5"/>
+                  <line x1="28.5" y1="27.5" x2="39" y2="38" stroke="#0f172a" stroke-width="4.5" stroke-linecap="round"/>
+                  <rect x="6" y="37" width="24" height="6" rx="1.5" fill="#2563eb"/>
+                  <path d="M10 37v3 M15 37v2 M20 37v3 M25 37v2" stroke="#ffffff" stroke-width="1.5"/>
+                </svg>`
+        },
+        {
+          route: 'rejections',
+          title: 'Rejection Management',
+          sub: 'OK / Rejected Register',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <circle cx="24" cy="24" r="17" fill="none" stroke="#dc2626" stroke-width="3" stroke-dasharray="6 2"/>
+                  <circle cx="24" cy="24" r="13.5" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+                  <rect x="7" y="18" width="34" height="12" rx="2" transform="rotate(-14 24 24)" fill="#dc2626"/>
+                  <text x="24" y="27" text-anchor="middle" transform="rotate(-14 24 24)" fill="#ffffff" font-size="8.5" font-weight="900" font-family="Inter, sans-serif">REJECT</text>
+                </svg>`
+        },
+        {
+          route: 'qcreport',
+          title: 'QC Report',
+          sub: 'English Certificate',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <rect x="10" y="7" width="24" height="33" rx="3" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.5"/>
+                  <rect x="17" y="4" width="10" height="5" rx="1.5" fill="#1d4ed8"/>
+                  <circle cx="16" cy="17" r="1.8" fill="#1d4ed8"/><line x1="20" y1="17" x2="30" y2="17" stroke="#1d4ed8" stroke-width="2"/>
+                  <circle cx="16" cy="24" r="1.8" fill="#1d4ed8"/><line x1="20" y1="24" x2="30" y2="24" stroke="#1d4ed8" stroke-width="2"/>
+                  <circle cx="34" cy="34" r="8" fill="#16a34a"/>
+                  <path d="M30.5 34 L33 36.5 L37.5 31.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>`
+        },
+        {
+          route: 'production',
+          title: 'Production Register',
+          sub: 'Batch Log & Status',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <path d="M7 40V22l9 5v-5l9 5V16l7 4V8h5v32H7z" fill="#1e3a8a"/>
+                  <rect x="11" y="30" width="3.5" height="4" fill="#93c5fd"/>
+                  <rect x="17" y="30" width="3.5" height="4" fill="#93c5fd"/>
+                  <rect x="23" y="30" width="3.5" height="4" fill="#93c5fd"/>
+                </svg>`
+        },
+        {
+          route: 'customers',
+          title: 'Customer Management',
+          sub: 'Customer & Part History',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <circle cx="24" cy="16" r="6" fill="#1e3a8a"/>
+                  <path d="M12 35c0-6 5.4-10 12-10s12 4 12 10v3H12v-3z" fill="#1e3a8a"/>
+                  <circle cx="12" cy="19" r="4.5" fill="#2563eb"/>
+                  <path d="M4 36c0-4.5 3.6-8 8-8" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/>
+                  <circle cx="36" cy="19" r="4.5" fill="#2563eb"/>
+                  <path d="M44 36c0-4.5-3.6-8-8-8" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>`
+        },
+        {
+          route: 'exports',
+          title: 'History & Reports',
+          sub: 'PDF • Excel Report',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <rect x="8" y="28" width="6" height="11" rx="1" fill="#3b82f6"/>
+                  <rect x="17" y="22" width="6" height="17" rx="1" fill="#2563eb"/>
+                  <rect x="26" y="16" width="6" height="23" rx="1" fill="#1d4ed8"/>
+                  <rect x="35" y="11" width="6" height="28" rx="1" fill="#1e3a8a"/>
+                  <polyline points="9,22 20,14 29,17 40,7" fill="none" stroke="#1e3a8a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polygon points="35,7 41,7 41,13" fill="#1e3a8a"/>
+                </svg>`
+        },
+        {
+          route: 'calibration',
+          title: 'Calibration Register',
+          sub: 'Vernier • Gauge',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <path d="M11 10h22v7H18l-4 19H8l3-26z" fill="#64748b" stroke="#1e293b" stroke-width="1.5"/>
+                  <rect x="16" y="21" width="24" height="6" rx="1" fill="#94a3b8" stroke="#1e293b" stroke-width="1.5"/>
+                  <path d="M24 21v3 M29 21v2.5 M34 21v3" stroke="#1e293b" stroke-width="1.5"/>
+                </svg>`
+        },
+        {
+          route: 'backup',
+          title: 'Database & Backup',
+          sub: 'Backup • Restore',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <ellipse cx="21" cy="13" rx="13" ry="5" fill="#2563eb"/>
+                  <path d="M8 13v22c0 2.8 5.8 5 13 5s13-2.2 13-5V13c0 2.8-5.8 5-13 5s-13-2.2-13-5z" fill="#1d4ed8"/>
+                  <path d="M8 24c0 2.8 5.8 5 13 5s13-2.2 13-5" fill="none" stroke="#93c5fd" stroke-width="1.5"/>
+                  <path d="M31 24l9 4v7c0 5.5-4 9.5-9 11-5-1.5-9-5.5-9-11v-7l9-4z" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>
+                </svg>`
+        },
+        {
+          route: 'settings',
+          title: 'Settings',
+          sub: 'Shop & Tolerance',
+          svg: `<svg viewBox="0 0 48 48" class="w-11 h-11 shrink-0">
+                  <path fill="#1e3a8a" d="M21 5h6l1.2 4.5c1.5.4 2.9 1 4.2 1.8l4-2.4 4.2 4.2-2.4 4c.8 1.3 1.4 2.7 1.8 4.2L43 21v6l-4.5 1.2c-.4 1.5-1 2.9-1.8 4.2l2.4 4-4.2 4.2-4-2.4c-1.3.8-2.7 1.4-4.2 1.8L27 43h-6l-1.2-4.5c-1.5-.4-2.9-1-4.2-1.8l-4 2.4-4.2-4.2 2.4-4c-.8-1.3-1.4-2.7-1.8-4.2L5 27v-6l4.5-1.2c.4-1.5 1-2.9 1.8-4.2l-2.4-4 4.2-4.2 4 2.4c1.3-.8 2.7-1.4 4.2-1.8L21 5zm3 11a8 8 0 100 16 8 8 0 000-16z"/>
+                </svg>`
+        }
+      ];
+
+      container.innerHTML = `
+        <!-- 4 Horizontal KPI Cards (Matches Total Jobs / Approved / Rejected / Pending) -->
+        <div class="grid grid-cols-4 gap-2">
+          <!-- Total Jobs (Blue) -->
+          <button onclick="navigateTo('production')" class="bg-royal-600 text-white rounded-xl p-2 text-left shadow-sm active:scale-95 transition">
+            <div class="flex items-center gap-1.5">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 fill-white shrink-0">
+                <path d="M6 2h8l4 4v16H6V2zm7 1.5V7h3.5L13 3.5zM9 11h6v1.5H9V11zm0 4h6v1.5H9V15z"/>
+              </svg>
+              <span class="text-xl sm:text-2xl font-black font-mono leading-none">${totalJobs}</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] font-semibold text-blue-100 mt-1 truncate">Total Jobs</div>
+          </button>
+
+          <!-- Approved (Mint Green) -->
+          <button onclick="navigateTo('rejections')" class="kpi-approved text-slate-900 rounded-xl p-2 text-left active:scale-95 transition">
+            <div class="flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-green-600 text-white flex items-center justify-center text-xs font-black shrink-0">✓</span>
+              <span class="text-xl sm:text-2xl font-black font-mono leading-none">${approvedCount}</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] font-bold text-green-950 mt-1 truncate">Approved</div>
+          </button>
+
+          <!-- Rejected (Soft Coral/Rose) -->
+          <button onclick="navigateTo('rejections')" class="kpi-rejected text-slate-900 rounded-xl p-2 text-left active:scale-95 transition">
+            <div class="flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center text-xs font-black shrink-0">✕</span>
+              <span class="text-xl sm:text-2xl font-black font-mono leading-none">${rejectedCount}</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] font-bold text-red-950 mt-1 truncate">Rejected</div>
+          </button>
+
+          <!-- Pending (Soft Amber/Yellow) -->
+          <button onclick="navigateTo('production')" class="kpi-pending text-slate-900 rounded-xl p-2 text-left active:scale-95 transition">
+            <div class="flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-black shrink-0">◷</span>
+              <span class="text-xl sm:text-2xl font-black font-mono leading-none">${pendingCount}</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] font-bold text-amber-950 mt-1 truncate">Pending</div>
+          </button>
+        </div>
+
+        <!-- 3-Column Rounded White Module Grid -->
+        <div class="grid grid-cols-3 gap-2.5">
+          ${tiles.map(t => `
+            <button onclick="navigateTo('${t.route}')" class="qc-tile rounded-2xl p-2.5 text-left flex flex-col justify-between min-h-[126px]">
+              <div class="flex items-start justify-between gap-1">
+                ${t.svg}
+                <span class="text-royal-700 font-extrabold text-base leading-none mt-0.5">›</span>
+              </div>
+              <div class="mt-2">
+                <div class="text-[12px] sm:text-[13px] font-extrabold text-slate-900 leading-tight">
+                  ${esc(t.title)}
+                </div>
+                <div class="text-[9.5px] sm:text-[10px] font-medium text-slate-500 leading-snug mt-1">
+                  ${esc(t.sub)}
+                </div>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+
+        <!-- Recent Shop-Floor Activity Strip -->
+        <div class="bg-white rounded-2xl p-3 border border-blue-200/80 shadow-xs">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-royal-950">Recent Inspection Activity</span>
+            <button onclick="navigateTo('production')" class="text-[11px] font-bold text-royal-600 hover:underline">All Batches ›</button>
+          </div>
+          <div class="space-y-1.5">
+            ${state.jobs.slice().reverse().slice(0, 3).map(j => {
+              const badgeClass = j.status === 'Approved'
+                ? 'bg-emerald-100 text-emerald-800'
+                : j.status === 'Rejected'
+                  ? 'bg-rose-100 text-rose-800'
+                  : 'bg-amber-100 text-amber-800';
+              return `
+                <div onclick="selectedJobId='${j.id}'; navigateTo('qcreport');" class="flex items-center justify-between text-xs p-2 rounded-xl bg-slate-50 hover:bg-blue-50/70 cursor-pointer border border-slate-100">
+                  <div class="min-w-0 pr-2">
+                    <div class="font-bold text-slate-900 truncate">${esc(j.partName)} <span class="font-mono text-[10px] text-royal-700">(${esc(j.drawingNo)})</span></div>
+                    <div class="text-[10px] text-slate-500 truncate">${esc(j.customerName)} • ${esc(j.batchNo)} • Qty: ${j.qty}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${badgeClass}">${esc(j.status)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 2: DRAWING UPLOAD & SEARCH
+     * ============================================================================
+     */
+    let dwgSearch = '';
+
+    function renderDrawings(container) {
+      const list = state.drawings.filter(d => {
+        const q = dwgSearch.toLowerCase();
+        return !q ||
+          d.drawingNo.toLowerCase().includes(q) ||
+          d.partName.toLowerCase().includes(q) ||
+          d.customerName.toLowerCase().includes(q) ||
+          d.material.toLowerCase().includes(q);
+      });
+
+      container.innerHTML = `
+        ${subScreenHeader('Drawing Management', 'Upload • Search • Revise CAD & Part Drawings')}
+
+        <!-- Add / Upload Drawing Form -->
+        <form id="add-dwg-form" class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs space-y-2.5">
+          <div class="text-xs font-extrabold text-royal-950">Add / Upload New Drawing</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="dwg-no" required placeholder="Drawing No. (e.g. TAT-209)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            <input type="text" id="dwg-rev" required value="Rev A" placeholder="Revision" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+          <input type="text" id="dwg-part" required placeholder="Part Name (e.g. Mounting Bracket)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input type="text" id="dwg-cust" required placeholder="Customer (e.g. Tata Auto Ancillaries)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="dwg-mat" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold">
+              <option value="CRCA / MS (IS 513)">CRCA / MS (IS 513)</option>
+              <option value="SS304">SS304</option>
+              <option value="SS316">SS316</option>
+              <option value="Aluminium 5052">Aluminium 5052</option>
+              <option value="GI Sheet">GI Sheet</option>
+            </select>
+            <input type="number" step="0.1" id="dwg-thk" required value="2.0" placeholder="Thickness mm" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+          </div>
+          <input type="file" id="dwg-file" accept="image/*,.pdf,.dxf" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-royal-800 file:font-bold border border-slate-200 rounded-xl p-1" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-royal-700 hover:bg-royal-800 text-white text-xs font-extrabold shadow">
+            Save Drawing to Library
+          </button>
+        </form>
+
+        <!-- Search Bar -->
+        <div class="bg-white rounded-2xl p-2.5 border border-blue-200/80">
+          <input type="text" id="dwg-search-box" value="${esc(dwgSearch)}" placeholder="Search Drawing No., Part, Customer, Material..."
+            class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-royal-600" />
+        </div>
+
+        <!-- Drawing List -->
+        <div class="space-y-2.5">
+          ${list.map(d => `
+            <div class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-mono text-xs font-extrabold text-royal-800">${esc(d.drawingNo)}</span>
+                  <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold">${esc(d.revision)}</span>
+                  <div class="font-extrabold text-sm text-slate-900 mt-0.5">${esc(d.partName)}</div>
+                  <div class="text-[11px] text-slate-500">${esc(d.customerName)} • <strong class="text-slate-700">${esc(d.material)}</strong> (${d.thickness} mm)</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${d.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${esc(d.status)}</span>
+              </div>
+              ${d.notes ? `<p class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded-xl mt-2">${esc(d.notes)}</p>` : ''}
+              <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-[11px]">
+                <button onclick="reviseDrawing('${d.id}')" class="font-bold text-royal-700 hover:underline">+ Bump Revision</button>
+                <button onclick="navigateTo('laser')" class="font-bold text-emerald-700 hover:underline">Inspect Laser ›</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      document.getElementById('add-dwg-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const fileName = document.getElementById('dwg-file').files[0]?.name;
+        state.drawings.unshift({
+          id: 'DRW-' + Date.now().toString().slice(-4),
+          drawingNo: document.getElementById('dwg-no').value.trim(),
+          revision: document.getElementById('dwg-rev').value.trim() || 'Rev A',
+          partName: document.getElementById('dwg-part').value.trim(),
+          customerName: document.getElementById('dwg-cust').value.trim(),
+          material: document.getElementById('dwg-mat').value,
+          thickness: parseFloat(document.getElementById('dwg-thk').value) || 2.0,
+          status: 'Approved',
+          updatedAt: todayStr(),
+          notes: fileName ? `Attached file: ${fileName}` : 'Added via Drawing Management.'
+        });
+        persistState();
+        showToast('Drawing registered!');
+        renderDrawings(container);
+      });
+
+      const sb = document.getElementById('dwg-search-box');
+      sb.addEventListener('input', e => {
+        dwgSearch = e.target.value;
+        renderDrawings(container);
+        const inp = document.getElementById('dwg-search-box');
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      });
+    }
+
+    function reviseDrawing(id) {
+      const d = state.drawings.find(x => x.id === id);
+      if (!d) return;
+      const nextChar = d.revision.includes('A') ? 'Rev B' : d.revision.includes('B') ? 'Rev C' : 'Rev D';
+      d.revision = nextChar;
+      d.updatedAt = todayStr();
+      persistState();
+      showToast(`Updated ${d.drawingNo} to ${nextChar}`);
+      renderCurrentView();
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 3: LASER CUTTING INSPECTION
+     * ============================================================================
+     */
+    function renderLaserInspection(container) {
+      container.innerHTML = `
+        ${subScreenHeader('Laser Cutting Inspection', 'Edge Burr • Kerf • Dross • Gas & Nozzle')}
+
+        <form id="laser-inspect-form" class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs space-y-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Select Drawing / Part</label>
+            <select id="lsr-drw" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+              ${state.drawings.map(d => `<option value="${esc(d.drawingNo)}">${esc(d.drawingNo)} — ${esc(d.partName)} (${d.thickness}mm)</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Batch No.</label>
+              <input type="text" id="lsr-batch" required value="BTH-0${state.jobs.length + 1}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Lot Qty (pcs)</label>
+              <input type="number" min="1" id="lsr-qty" required value="100" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Kerf Width (mm)</label>
+              <input type="number" step="0.01" id="lsr-kerf" value="0.17" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Assist Gas & Nozzle</label>
+              <input type="text" id="lsr-gas" value="N2 - 14 Bar | 2.0mm" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200 space-y-2">
+            <div class="text-[11px] font-extrabold text-royal-950">Visual & Process Checkpoints</div>
+            ${[
+              { id: 'c-burr', label: 'Burr-Free Cut Edge' },
+              { id: 'c-dross', label: 'Zero Dross / Bottom Slag' },
+              { id: 'c-scratch', label: 'Surface Scratch-Free' },
+              { id: 'c-flat', label: 'No Thermal Warping' },
+              { id: 'c-gas', label: 'Gas Pressure & Nozzle OK' }
+            ].map(item => `
+              <div class="flex items-center justify-between text-xs bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                <span class="font-semibold text-slate-700">${item.label}</span>
+                <select id="${item.id}" class="font-bold text-xs px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <option value="PASS">PASS</option>
+                  <option value="FAIL">FAIL</option>
+                </select>
+              </div>
+            `).join('')}
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Inspector Remarks</label>
+            <input type="text" id="lsr-remarks" placeholder="Cut finish & kerf observations..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-royal-700 hover:bg-royal-800 text-white text-xs font-extrabold shadow">
+            Save Laser Inspection Result
+          </button>
+        </form>
+      `;
+
+      document.getElementById('laser-inspect-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const drwNo = document.getElementById('lsr-drw').value;
+        const drw = state.drawings.find(x => x.drawingNo === drwNo) || { partName: 'Sheet Part', customerName: 'OEM Client' };
+        const qty = parseInt(document.getElementById('lsr-qty').value, 10) || 1;
+        const burr = document.getElementById('c-burr').value;
+        const dross = document.getElementById('c-dross').value;
+        const scratch = document.getElementById('c-scratch').value;
+        const flat = document.getElementById('c-flat').value;
+        const gasOk = document.getElementById('c-gas').value;
+        const passed = [burr, dross, scratch, flat, gasOk].every(v => v === 'PASS');
+
+        const newJob = {
+          id: 'JOB-' + Date.now().toString().slice(-4),
+          jobCode: 'LSR-2612-0' + (state.jobs.length + 1),
+          drawingNo: drwNo,
+          partName: drw.partName,
+          customerName: drw.customerName,
+          batchNo: document.getElementById('lsr-batch').value.trim(),
+          qty,
+          okQty: passed ? qty : 0,
+          rejQty: passed ? 0 : qty,
+          status: passed ? 'Approved' : 'Rejected',
+          date: todayStr(),
+          laserChecks: {
+            edgeBurr: burr,
+            kerfMm: parseFloat(document.getElementById('lsr-kerf').value) || 0.16,
+            drossFree: dross,
+            scratchFree: scratch,
+            flatnessOk: flat,
+            gasNozzleOk: gasOk,
+            assistGas: document.getElementById('lsr-gas').value.trim(),
+            remarks: document.getElementById('lsr-remarks').value.trim() || 'Laser audit logged.'
+          },
+          dimensions: [
+            { feature: 'Sample Hole Ø', nominal: 10.00, tol: state.shopInfo.defaultTolerance, actual: 10.03 }
+          ],
+          rejectionReason: passed ? '' : 'Failed laser edge/dross/gas visual checkpoint'
+        };
+
+        state.jobs.push(newJob);
+        selectedJobId = newJob.id;
+        persistState();
+        showToast(`Laser inspection saved: ${newJob.status}`, passed ? 'success' : 'error');
+        navigateTo('home');
+      });
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 4: HOLE & DIMENSION CHECKING (QUALITY INSPECTION)
+     * ============================================================================
+     */
+    function renderQualityInspection(container) {
+      container.innerHTML = `
+        ${subScreenHeader('Quality Inspection', 'Hole Dia • Pitch • Nominal ± Tolerance Check')}
+
+        <div class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <select id="dim-job-select" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+              ${state.jobs.map(j => `<option value="${j.id}" ${j.id === selectedJobId ? 'selected' : ''}>${esc(j.drawingNo)} — ${esc(j.partName)} (${esc(j.batchNo)})</option>`).join('')}
+            </select>
+            <button type="button" onclick="addDimFeature()" class="px-3 py-2 rounded-xl bg-royal-900 text-white text-xs font-bold shrink-0">
+              + Dim
+            </button>
+          </div>
+
+          <div id="dim-rows-wrap" class="space-y-2"></div>
+
+          <div id="dim-verdict-banner" class="p-2.5 rounded-xl text-xs font-extrabold text-center bg-emerald-50 text-emerald-800 border border-emerald-200">
+            ALL FEATURES WITHIN TOLERANCE — OK
+          </div>
+
+          <button type="button" onclick="saveDimensionCheck()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">
+            Apply Dimensional Check to Job
+          </button>
+        </div>
+      `;
+
+      paintDimRows();
+    }
+
+    function paintDimRows() {
+      const wrap = document.getElementById('dim-rows-wrap');
+      if (!wrap) return;
+      let anyFail = false;
+
+      wrap.innerHTML = dimDraftRows.map((r, idx) => {
+        const dev = r.actual - r.nominal;
+        const ok = Math.abs(dev) <= r.tol + 1e-9;
+        if (!ok) anyFail = true;
+
+        return `
+          <div class="p-2.5 rounded-xl border ${ok ? 'border-slate-200 bg-slate-50/70' : 'border-rose-300 bg-rose-50'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <input type="text" value="${esc(r.feature)}" oninput="dimDraftRows[${idx}].feature=this.value"
+                class="flex-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold" />
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-600 text-white'}">
+                ${ok ? 'PASS' : 'FAIL'}
+              </span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 text-[11px] font-mono">
+              <div>
+                <span class="text-[9px] text-slate-500 block font-sans">Nom (mm)</span>
+                <input type="number" step="0.01" value="${r.nominal}" oninput="dimDraftRows[${idx}].nominal=parseFloat(this.value)||0; paintDimRows();"
+                  class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-xs" />
+              </div>
+              <div>
+                <span class="text-[9px] text-slate-500 block font-sans">Tol ±</span>
+                <input type="number" step="0.01" min="0" value="${r.tol}" oninput="dimDraftRows[${idx}].tol=Math.abs(parseFloat(this.value))||0; paintDimRows();"
+                  class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-xs" />
+              </div>
+              <div>
+                <span class="text-[9px] text-slate-500 block font-sans">Actual</span>
+                <input type="number" step="0.01" value="${r.actual}" oninput="dimDraftRows[${idx}].actual=parseFloat(this.value)||0; paintDimRows();"
+                  class="w-full px-1.5 py-1 rounded border border-slate-300 bg-white text-xs font-bold" />
+              </div>
+              <div class="text-right flex flex-col justify-end pb-1">
+                <span class="text-[9px] text-slate-500 font-sans">Dev</span>
+                <span class="font-bold ${ok ? 'text-emerald-700' : 'text-rose-600'}">${dev >= 0 ? '+' : ''}${dev.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const banner = document.getElementById('dim-verdict-banner');
+      if (banner) {
+        banner.className = anyFail
+          ? 'p-2.5 rounded-xl text-xs font-extrabold text-center bg-rose-100 text-rose-800 border border-rose-300'
+          : 'p-2.5 rounded-xl text-xs font-extrabold text-center bg-emerald-50 text-emerald-800 border border-emerald-200';
+        banner.textContent = anyFail
+          ? 'OUT OF TOLERANCE DETECTED — JOB WILL BE MARKED REJECTED'
+          : 'ALL HOLE & LINEAR DIMENSIONS WITHIN TOLERANCE — OK';
+      }
+    }
+
+    function addDimFeature() {
+      dimDraftRows.push({
+        feature: `Hole Ø${(8 + dimDraftRows.length).toFixed(1)}`,
+        nominal: 10.00,
+        tol: state.shopInfo.defaultTolerance,
+        actual: 10.02
+      });
+      paintDimRows();
+    }
+
+    function saveDimensionCheck() {
+      const jobId = document.getElementById('dim-job-select').value;
+      const job = state.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      job.dimensions = JSON.parse(JSON.stringify(dimDraftRows));
+      const anyFail = job.dimensions.some(d => Math.abs(d.actual - d.nominal) > d.tol + 1e-9);
+      if (anyFail) {
+        job.status = 'Rejected';
+        job.rejQty = Math.max(job.rejQty, 1);
+        job.okQty = Math.max(0, job.qty - job.rejQty);
+        job.rejectionReason = 'Dimensional / Hole out of tolerance';
+      } else {
+        job.status = 'Approved';
+        job.okQty = job.qty;
+        job.rejQty = 0;
+        job.rejectionReason = '';
+      }
+      selectedJobId = job.id;
+      persistState();
+      showToast(`Dimensions updated for ${job.drawingNo} (${job.status})`, anyFail ? 'error' : 'success');
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 5: BENDING DIMENSION CALCULATOR (BA, BD, OSSB, FLAT BLANK + SVG)
+     * ============================================================================
+     */
+    function renderBendingCalc(container) {
+      container.innerHTML = `
+        ${subScreenHeader('Bending Calculator', 'Bend Allowance (BA) • Deduction (BD) • Flat Length')}
+
+        <div class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs space-y-3">
+          <!-- Material Presets -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="setBendK(0.42)" class="py-1.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-royal-900 text-[11px] font-extrabold border border-blue-200">
+              CRCA/MS (K=0.42)
+            </button>
+            <button type="button" onclick="setBendK(0.45)" class="py-1.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-royal-900 text-[11px] font-extrabold border border-blue-200">
+              SS304 (K=0.45)
+            </button>
+            <button type="button" onclick="setBendK(0.38)" class="py-1.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-royal-900 text-[11px] font-extrabold border border-blue-200">
+              Alu (K=0.38)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-[10px] font-bold text-slate-600 block">Leg A (mm)</label>
+              <input type="number" step="0.1" id="b-legA" value="80" oninput="calcBendOutputs()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600 block">Leg B (mm)</label>
+              <input type="number" step="0.1" id="b-legB" value="50" oninput="calcBendOutputs()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600 block">Angle θ (deg)</label>
+              <input type="number" step="1" min="1" max="179" id="b-ang" value="90" oninput="calcBendOutputs()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-[10px] font-bold text-slate-600 block">Thick T (mm)</label>
+              <input type="number" step="0.1" min="0.1" id="b-thk" value="2.0" oninput="calcBendOutputs()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600 block">Inside R (mm)</label>
+              <input type="number" step="0.1" min="0" id="b-ir" value="2.0" oninput="calcBendOutputs()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-600 block">K-Factor</label>
+              <input type="number" step="0.01" min="0.1" max="0.6" id="b-k" value="0.42" oninput="calcBendOutputs()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+          </div>
+
+          <!-- Calculated Results -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500">Bend Allowance (BA)</div>
+              <div id="res-ba" class="text-base font-black font-mono text-royal-950">4.46 mm</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500">Bend Deduction (BD)</div>
+              <div id="res-bd" class="text-base font-black font-mono text-rose-600">3.54 mm</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500">Outside Setback (OSSB)</div>
+              <div id="res-ossb" class="text-base font-black font-mono text-slate-800">4.00 mm</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-gold-400 text-slate-950 shadow-xs">
+              <div class="text-[10px] font-extrabold uppercase">Flat Blank Length</div>
+              <div id="res-flat" class="text-base font-black font-mono">126.46 mm</div>
+            </div>
+          </div>
+
+          <!-- Live SVG Bend Diagram -->
+          <div class="bg-slate-950 rounded-xl p-2 border border-slate-800">
+            <svg viewBox="0 0 360 130" class="w-full h-auto">
+              <path d="M 70 20 L 70 92 Q 70 108 86 108 L 285 108 L 285 96 L 88 96 Q 82 96 82 90 L 82 20 Z" fill="#475569" stroke="#cbd5e1" stroke-width="1.5"/>
+              <path d="M 76 20 L 76 91 Q 76 102 87 102 L 285 102" fill="none" stroke="#facc15" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <text id="svg-bend-info" x="125" y="45" fill="#facc15" font-size="11" font-family="JetBrains Mono" font-weight="bold">BA: 4.46mm | BD: 3.54mm</text>
+              <text id="svg-flat-info" x="125" y="65" fill="#93c5fd" font-size="11" font-family="JetBrains Mono">Flat Blank: 126.46 mm</text>
+              <text id="svg-vdie-info" x="125" y="85" fill="#86efac" font-size="10.5" font-family="JetBrains Mono">Suggested V-Die: 16 mm</text>
+            </svg>
+          </div>
+        </div>
+      `;
+
+      calcBendOutputs();
+    }
+
+    function setBendK(val) {
+      const inp = document.getElementById('b-k');
+      if (inp) {
+        inp.value = val;
+        calcBendOutputs();
+      }
+    }
+
+    function calcBendOutputs() {
+      const A = parseFloat(document.getElementById('b-legA')?.value) || 0;
+      const B = parseFloat(document.getElementById('b-legB')?.value) || 0;
+      const ang = parseFloat(document.getElementById('b-ang')?.value) || 90;
+      const T = parseFloat(document.getElementById('b-thk')?.value) || 0;
+      const R = parseFloat(document.getElementById('b-ir')?.value) || 0;
+      const K = parseFloat(document.getElementById('b-k')?.value) || 0.42;
+
+      const rad = (ang * Math.PI) / 180;
+      const halfRad = ((ang / 2) * Math.PI) / 180;
+      const BA = rad * (R + K * T);
+      const OSSB = Math.tan(halfRad) * (R + T);
+      const BD = 2 * OSSB - BA;
+      const flat = A + B - BD;
+      const vDie = Math.max(6, Math.round(T * 8));
+
+      document.getElementById('res-ba').textContent = `${BA.toFixed(2)} mm`;
+      document.getElementById('res-bd').textContent = `${BD.toFixed(2)} mm`;
+      document.getElementById('res-ossb').textContent = `${OSSB.toFixed(2)} mm`;
+      document.getElementById('res-flat').textContent = `${flat.toFixed(2)} mm`;
+
+      document.getElementById('svg-bend-info').textContent = `BA: ${BA.toFixed(2)}mm | BD: ${BD.toFixed(2)}mm`;
+      document.getElementById('svg-flat-info').textContent = `Flat Blank: ${flat.toFixed(2)} mm (${ang}°)`;
+      document.getElementById('svg-vdie-info').textContent = `Suggested V-Die: ${vDie} mm`;
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 6: QC REPORT – ENGLISH (PRINTABLE CERTIFICATE)
+     * ============================================================================
+     */
+    function renderQCReport(container) {
+      const job = state.jobs.find(j => j.id === selectedJobId) || state.jobs[0];
+
+      container.innerHTML = `
+        ${subScreenHeader('QC Report – English', 'Formal Inspection Certificate & Print/PDF')}
+
+        <div class="bg-white rounded-2xl p-3 border border-blue-200/80 flex items-center gap-2 no-print">
+          <select id="rep-job-select" onchange="selectedJobId=this.value; renderQCReport(document.getElementById('view-container'));"
+            class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+            ${state.jobs.map(j => `<option value="${j.id}" ${j.id === job?.id ? 'selected' : ''}>${esc(j.jobCode)} — ${esc(j.partName)} [${esc(j.status)}]</option>`).join('')}
+          </select>
+          <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-white text-xs font-extrabold shrink-0">
+            Print / PDF
+          </button>
+        </div>
+
+        <div id="print-certificate" class="bg-white rounded-2xl p-4 border-2 border-slate-800 shadow-xs space-y-3 text-slate-900">
+          <div class="border-b-2 border-slate-900 pb-2.5 flex justify-between items-start gap-2">
+            <div>
+              <div class="text-sm font-black uppercase text-royal-950">${esc(state.shopInfo.companyName)}</div>
+              <div class="text-[10px] text-slate-600">${esc(state.shopInfo.location)}</div>
+              <div class="text-[10px] font-mono text-slate-500">GSTIN: ${esc(state.shopInfo.gstin)} • ${esc(state.shopInfo.isoStandard)}</div>
+            </div>
+            <div class="text-right bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-300">
+              <div class="text-[10px] font-black uppercase">QC Certificate</div>
+              <div class="font-mono text-[11px] font-bold">${esc(job?.jobCode || 'N/A')}</div>
+              <div class="font-mono text-[10px] text-slate-600">${esc(job?.date || '')}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+            <div><span class="text-slate-500">Customer:</span> <strong>${esc(job?.customerName || '')}</strong></div>
+            <div><span class="text-slate-500">Drawing No:</span> <strong class="font-mono">${esc(job?.drawingNo || '')}</strong></div>
+            <div><span class="text-slate-500">Part Name:</span> <strong>${esc(job?.partName || '')}</strong></div>
+            <div><span class="text-slate-500">Batch / Qty:</span> <strong class="font-mono">${esc(job?.batchNo || '')} (${job?.qty || 0} pcs)</strong></div>
+          </div>
+
+          <!-- Laser Check Summary -->
+          <div>
+            <div class="text-[11px] font-extrabold bg-slate-900 text-white px-2.5 py-1 rounded-t-lg">Laser Cutting Inspection</div>
+            <div class="border border-slate-300 rounded-b-lg p-2 text-[11px] space-y-1">
+              <div>Kerf: <strong class="font-mono">${job?.laserChecks?.kerfMm || 0.16} mm</strong> • Gas: <strong class="font-mono">${esc(job?.laserChecks?.assistGas || 'N2/O2')}</strong></div>
+              <div>Burr: <strong>${job?.laserChecks?.edgeBurr || 'PASS'}</strong> | Dross: <strong>${job?.laserChecks?.drossFree || 'PASS'}</strong> | Surface: <strong>${job?.laserChecks?.scratchFree || 'PASS'}</strong></div>
+              <div class="text-slate-600 italic">${esc(job?.laserChecks?.remarks || '')}</div>
+            </div>
+          </div>
+
+          <!-- Dimensions Table -->
+          <div>
+            <div class="text-[11px] font-extrabold bg-slate-900 text-white px-2.5 py-1 rounded-t-lg">Dimensional Measurements (mm)</div>
+            <table class="w-full text-[11px] border border-slate-300 border-collapse font-mono">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-300">
+                  <th class="p-1.5 text-left font-sans">Feature</th>
+                  <th class="p-1.5 text-right">Nom</th>
+                  <th class="p-1.5 text-right">Tol</th>
+                  <th class="p-1.5 text-right">Actual</th>
+                  <th class="p-1.5 text-center font-sans">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${(job?.dimensions || []).map(d => {
+                  const ok = Math.abs(d.actual - d.nominal) <= d.tol + 1e-9;
+                  return `
+                    <tr>
+                      <td class="p-1.5 font-sans font-semibold">${esc(d.feature)}</td>
+                      <td class="p-1.5 text-right">${Number(d.nominal).toFixed(2)}</td>
+                      <td class="p-1.5 text-right">±${Number(d.tol).toFixed(2)}</td>
+                      <td class="p-1.5 text-right font-bold">${Number(d.actual).toFixed(2)}</td>
+                      <td class="p-1.5 text-center font-sans font-extrabold ${ok ? 'text-emerald-700' : 'text-rose-600'}">${ok ? 'OK' : 'FAIL'}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Final Verdict & Sign-off -->
+          <div class="flex items-center justify-between p-2.5 rounded-xl border ${job?.status === 'Approved' ? 'border-emerald-600 bg-emerald-50' : 'border-rose-600 bg-rose-50'}">
+            <div class="text-[11px]">
+              <span class="font-bold">Disposition:</span> ${esc(job?.rejectionReason || 'Conforms to drawing specifications.')}
+            </div>
+            <span class="px-3 py-1 rounded-lg text-xs font-black ${job?.status === 'Approved' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">
+              ${esc(job?.status || 'Pending').toUpperCase()}
+            </span>
+          </div>
+
+          <div class="flex justify-between items-end pt-3 border-t border-slate-300 text-[10px]">
+            <div>
+              <div class="font-mono font-bold text-slate-800">${esc(state.shopInfo.defaultInspector)}</div>
+              <div class="text-slate-500">QC Inspector Signature</div>
+            </div>
+            <div class="text-right text-slate-500">Verified by Laser Cutting QC Pro</div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 7: OK / REJECTED REGISTER (REJECTION MANAGEMENT)
+     * ============================================================================
+     */
+    let regFilter = 'ALL';
+
+    function renderRejections(container) {
+      const rows = state.jobs.filter(j => {
+        if (regFilter === 'OK') return j.status === 'Approved';
+        if (regFilter === 'REJECTED') return j.status === 'Rejected';
+        return true;
+      });
+
+      container.innerHTML = `
+        ${subScreenHeader('OK / Rejected Register', 'Batch Disposition • Rejection Root Cause')}
+
+        <div class="flex gap-1.5 no-print">
+          <button onclick="regFilter='ALL'; renderRejections(document.getElementById('view-container'));"
+            class="flex-1 py-2 rounded-xl text-xs font-extrabold ${regFilter === 'ALL' ? 'bg-royal-900 text-white' : 'bg-white text-slate-700 border border-slate-200'}">
+            All (${state.jobs.length})
+          </button>
+          <button onclick="regFilter='OK'; renderRejections(document.getElementById('view-container'));"
+            class="flex-1 py-2 rounded-xl text-xs font-extrabold ${regFilter === 'OK' ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700 border border-slate-200'}">
+            OK (${state.jobs.filter(j => j.status === 'Approved').length})
+          </button>
+          <button onclick="regFilter='REJECTED'; renderRejections(document.getElementById('view-container'));"
+            class="flex-1 py-2 rounded-xl text-xs font-extrabold ${regFilter === 'REJECTED' ? 'bg-rose-600 text-white' : 'bg-white text-rose-700 border border-slate-200'}">
+            Rejected (${state.jobs.filter(j => j.status === 'Rejected').length})
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          ${rows.map(j => `
+            <div class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">${esc(j.partName)} <span class="font-mono text-[10px] text-royal-700">${esc(j.drawingNo)}</span></div>
+                  <div class="text-[11px] text-slate-500">${esc(j.customerName)} • Batch ${esc(j.batchNo)} • Total ${j.qty} pcs</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                  j.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : j.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                }">${esc(j.status)}</span>
+              </div>
+
+              <div class="text-[11px] font-mono bg-slate-50 p-2 rounded-xl border border-slate-100 flex justify-between">
+                <span class="text-emerald-700 font-bold">OK: ${j.okQty}</span>
+                <span class="text-rose-600 font-bold">Rejected: ${j.rejQty}</span>
+                <span class="text-slate-500">${esc(j.date)}</span>
+              </div>
+
+              <div>
+                <input type="text" id="rej-reason-${j.id}" value="${esc(j.rejectionReason)}" placeholder="Rejection reason / rework action..."
+                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs" />
+              </div>
+
+              <div class="flex gap-2">
+                <button onclick="updateJobDisposition('${j.id}', 'Approved')" class="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                  Mark OK
+                </button>
+                <button onclick="updateJobDisposition('${j.id}', 'Rejected')" class="flex-1 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+                  Mark Rejected
+                </button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function updateJobDisposition(jobId, newStatus) {
+      const job = state.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const reasonInput = document.getElementById(`rej-reason-${jobId}`);
+      job.rejectionReason = reasonInput ? reasonInput.value.trim() : job.rejectionReason;
+      job.status = newStatus;
+      if (newStatus === 'Approved') {
+        job.okQty = job.qty;
+        job.rejQty = 0;
+      } else {
+        job.rejQty = job.rejQty > 0 ? job.rejQty : Math.max(1, Math.round(job.qty * 0.1));
+        job.okQty = Math.max(0, job.qty - job.rejQty);
+        if (!job.rejectionReason) job.rejectionReason = 'Logged in Rejection Register';
+      }
+      persistState();
+      showToast(`${job.batchNo} updated to ${newStatus}`, newStatus === 'Approved' ? 'success' : 'error');
+      renderCurrentView();
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 8: PRODUCTION REGISTER & CUSTOMER MANAGEMENT
+     * ============================================================================
+     */
+    function renderProductionRegister(container) {
+      container.innerHTML = `
+        ${subScreenHeader('Production Register', 'Daily Batch Log • Machine & Lot Status')}
+
+        <div class="space-y-2.5">
+          ${state.jobs.slice().reverse().map(j => `
+            <div class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-mono text-[11px] font-bold text-royal-800">${esc(j.jobCode)} • ${esc(j.batchNo)} (${esc(j.date)})</div>
+                <div class="font-extrabold text-sm text-slate-900 truncate">${esc(j.partName)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${esc(j.customerName)} • ${esc(j.drawingNo)} • Qty: ${j.qty}</div>
+              </div>
+              <div class="text-right shrink-0 space-y-1">
+                <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                  j.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : j.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                }">${esc(j.status)}</span>
+                <div>
+                  <button onclick="selectedJobId='${j.id}'; navigateTo('qcreport');" class="text-[11px] font-bold text-royal-700 hover:underline">
+                    QC Slip ›
+                  </button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderCustomers(container) {
+      const custNames = Array.from(new Set([
+        ...state.drawings.map(d => d.customerName),
+        ...state.jobs.map(j => j.customerName)
+      ]));
+
+      container.innerHTML = `
+        ${subScreenHeader('Customer Management', 'Customer & Part Inspection History')}
+
+        <div class="space-y-3">
+          ${custNames.map(cust => {
+            const cJobs = state.jobs.filter(j => j.customerName === cust);
+            const totalQty = cJobs.reduce((a, b) => a + Number(b.qty || 0), 0);
+            const rejQty = cJobs.reduce((a, b) => a + Number(b.rejQty || 0), 0);
+            const parts = Array.from(new Set(cJobs.map(j => `${j.drawingNo} (${j.partName})`)));
+
+            return `
+              <div class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold text-sm text-royal-950">${esc(cust)}</div>
+                  <span class="px-2 py-0.5 rounded-full bg-blue-50 text-royal-800 font-mono text-[10px] font-bold">${cJobs.length} Lots</span>
+                </div>
+                <div class="text-[11px] text-slate-600">
+                  <strong>Parts:</strong> ${esc(parts.join(', ') || 'Registered Drawing')}
+                </div>
+                <div class="flex justify-between text-[11px] font-mono bg-slate-50 p-2 rounded-xl">
+                  <span>Total Qty: <strong>${totalQty}</strong></span>
+                  <span class="text-rose-600 font-bold">Rej Qty: ${rejQty}</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 9, 10, 11, 12 & ABOUT VIEW
+     * ============================================================================
+     */
+    function renderExports(container) {
+      container.innerHTML = `
+        ${subScreenHeader('History & Reports', 'Export Excel (.CSV) & Printable PDF Reports')}
+
+        <div class="bg-white rounded-2xl p-4 border border-blue-200/80 shadow-xs space-y-3">
+          <div class="text-xs font-extrabold text-royal-950">Download Shop-Floor Spreadsheets</div>
+          <p class="text-[11px] text-slate-500">Exports UTF-8 CSV files with Excel BOM support for Indian rupee/mm sheets.</p>
+
+          <button onclick="exportJobsCSV()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">
+            Export Production & OK/Rejected Register (.CSV)
+          </button>
+
+          <button onclick="exportDimensionsCSV()" class="w-full py-2.5 px-4 rounded-xl bg-royal-700 hover:bg-royal-800 text-white text-xs font-extrabold shadow">
+            Export Dimensional & Hole Inspection Data (.CSV)
+          </button>
+
+          <button onclick="navigateTo('qcreport')" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-gold-400 text-xs font-extrabold shadow">
+            Open Formal English QC Report (Print / PDF)
+          </button>
+        </div>
+      `;
+    }
+
+    function downloadCSV(filename, rows) {
+      const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename}`);
+    }
+
+    function exportJobsCSV() {
+      const headers = ['Job Code', 'Date', 'Batch No', 'Customer', 'Drawing No', 'Part Name', 'Qty', 'OK Qty', 'Rej Qty', 'Status', 'Rejection Reason'];
+      const rows = [headers, ...state.jobs.map(j => [j.jobCode, j.date, j.batchNo, j.customerName, j.drawingNo, j.partName, j.qty, j.okQty, j.rejQty, j.status, j.rejectionReason])];
+      downloadCSV(`LaserQC_Register_${todayStr()}.csv`, rows);
+    }
+
+    function exportDimensionsCSV() {
+      const headers = ['Job Code', 'Drawing No', 'Part Name', 'Feature', 'Nominal (mm)', 'Tol (+/- mm)', 'Actual (mm)', 'Deviation (mm)', 'Result'];
+      const rows = [headers];
+      state.jobs.forEach(j => {
+        (j.dimensions || []).forEach(d => {
+          const dev = (d.actual - d.nominal).toFixed(2);
+          const ok = Math.abs(d.actual - d.nominal) <= d.tol + 1e-9 ? 'PASS' : 'FAIL';
+          rows.push([j.jobCode, j.drawingNo, j.partName, d.feature, d.nominal, d.tol, d.actual, dev, ok]);
+        });
+      });
+      downloadCSV(`LaserQC_Dimensions_${todayStr()}.csv`, rows);
+    }
+
+    function renderCalibration(container) {
+      container.innerHTML = `
+        ${subScreenHeader('Calibration Register', 'Vernier • Pin Gauge • Angle Gauge')}
+
+        <div class="space-y-2.5">
+          ${state.calibrations.map(c => `
+            <div class="bg-white rounded-2xl p-3.5 border border-blue-200/80 shadow-xs flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-slate-900">${esc(c.instrument)}</div>
+                <div class="text-[11px] font-mono text-slate-500">ID: ${esc(c.serialNo)} • Due: ${esc(c.dueDate)}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-black ${c.status === 'Valid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${esc(c.status)}
+              </span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderBackup(container) {
+      const sizeKB = (new Blob([JSON.stringify(state)]).size / 1024).toFixed(1);
+      container.innerHTML = `
+        ${subScreenHeader('Database & Backup', 'Export JSON • Restore • Reset Sample DB')}
+
+        <div class="bg-white rounded-2xl p-4 border border-blue-200/80 shadow-xs space-y-3">
+          <div class="text-xs text-slate-600">Current localStorage size: <strong class="font-mono text-royal-900">${sizeKB} KB</strong></div>
+
+          <button onclick="downloadBackupJSON()" class="w-full py-2.5 rounded-xl bg-royal-700 hover:bg-royal-800 text-white text-xs font-extrabold shadow">
+            Download Full JSON Backup
+          </button>
+
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <label class="block text-[11px] font-bold text-slate-700">Restore from .JSON File</label>
+            <input type="file" id="backup-file-inp" accept=".json,application/json" class="w-full text-xs border border-slate-200 rounded-xl p-1" />
+            <button onclick="restoreBackupFile()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Restore Backup File
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <button onclick="resetSampleData()" class="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Reset to Default Sample Data
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function downloadBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `LaserCuttingQCPro_Backup_${todayStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSON backup downloaded!');
+    }
+
+    function restoreBackupFile() {
+      const f = document.getElementById('backup-file-inp')?.files?.[0];
+      if (!f) {
+        showToast('Select a .json backup file first.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.jobs) || !Array.isArray(parsed.drawings)) throw new Error('Invalid format');
+          state = parsed;
+          persistState();
+          showToast('Database restored!');
+          navigateTo('home');
+        } catch (err) {
+          showToast('Invalid JSON backup file.', 'error');
+        }
+      };
+      reader.readAsText(f);
+    }
+
+    function resetSampleData() {
+      askConfirm('Reset Sample Data', 'Replace current records with default Indian sheet-metal sample data?', () => {
+        state = JSON.parse(JSON.stringify(INITIAL_STATE));
+        persistState();
+        showToast('Sample database restored.', 'info');
+        navigateTo('home');
+      });
+    }
+
+    function renderSettings(container) {
+      container.innerHTML = `
+        ${subScreenHeader('Settings', 'Shop Profile & Default Tolerance')}
+
+        <form id="settings-form" class="bg-white rounded-2xl p-4 border border-blue-200/80 shadow-xs space-y-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-700 block mb-1">Company Name</label>
+            <input type="text" id="set-comp" value="${esc(state.shopInfo.companyName)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-700 block mb-1">Plant Address</label>
+            <input type="text" id="set-loc" value="${esc(state.shopInfo.location)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Default Inspector</label>
+              <input type="text" id="set-insp" value="${esc(state.shopInfo.defaultInspector)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Default Tol (± mm)</label>
+              <input type="number" step="0.01" id="set-tol" value="${state.shopInfo.defaultTolerance}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-royal-700 hover:bg-royal-800 text-white text-xs font-extrabold shadow">
+            Save Shop Settings
+          </button>
+        </form>
+      `;
+
+      document.getElementById('settings-form').addEventListener('submit', e => {
+        e.preventDefault();
+        state.shopInfo.companyName = document.getElementById('set-comp').value.trim();
+        state.shopInfo.location = document.getElementById('set-loc').value.trim();
+        state.shopInfo.defaultInspector = document.getElementById('set-insp').value.trim();
+        state.shopInfo.defaultTolerance = parseFloat(document.getElementById('set-tol').value) || 0.15;
+        persistState();
+        showToast('Settings saved!');
+      });
+    }
+
+    function renderAbout(container) {
+      container.innerHTML = `
+        ${subScreenHeader('About Laser Cutting QC Pro', 'Sheet Metal Quality Management')}
+
+        <div class="bg-white rounded-2xl p-4 border border-blue-200/80 shadow-xs space-y-2.5 text-xs text-slate-700">
+          <div class="font-extrabold text-sm text-royal-950">${esc(state.shopInfo.companyName)}</div>
+          <p class="text-slate-600">${esc(state.shopInfo.location)}</p>
+          <p class="font-mono text-[11px] text-royal-800">${esc(state.shopInfo.isoStandard)}</p>
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] space-y-1">
+            <div><strong>Total Drawings:</strong> ${state.drawings.length}</div>
+            <div><strong>Total Inspection Jobs:</strong> ${state.jobs.length}</div>
+            <div><strong>Storage Mode:</strong> Offline Browser localStorage</div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * SHARE QC MODAL HANDLERS
+     * ============================================================================
+     */
+    function buildShareSummary() {
+      const ok = state.jobs.filter(j => j.status === 'Approved').length;
+      const rej = state.jobs.filter(j => j.status === 'Rejected').length;
+      const latest = state.jobs[state.jobs.length - 1];
+      return [
+        `*${state.shopInfo.companyName}*`,
+        `Laser Cutting QC Summary (${todayStr()})`,
+        `Jobs: ${state.jobs.length} | Approved: ${ok} | Rejected: ${rej}`,
+        latest ? `Latest: ${latest.drawingNo} (${latest.partName}) - ${latest.status.toUpperCase()}` : ''
+      ].filter(Boolean).join('\n');
+    }
+
+    function openShareModal() {
+      document.getElementById('share-text-area').value = buildShareSummary();
+      const m = document.getElementById('share-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeShareModal() {
+      const m = document.getElementById('share-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function copyShareSummary() {
+      const ta = document.getElementById('share-text-area');
+      ta.select();
+      document.execCommand('copy');
+      showToast('QC summary copied to clipboard!');
+    }
+
+    function openWhatsAppShare() {
+      const txt = encodeURIComponent(buildShareSummary());
+      window.open(`https://wa.me/?text=${txt}`, '_blank', 'noopener,noreferrer');
+    }
+
+    /**
+     * ============================================================================
+     * MAIN VIEW DISPATCHER & INIT
+     * ============================================================================
+     */
+    function renderView() {
+      const container = document.getElementById('view-container');
+      switch (activeRoute) {
+        case 'home': renderHome(container); break;
+        case 'drawings': renderDrawings(container); break;
+        case 'laser': renderLaserInspection(container); break;
+        case 'bending': renderBendingCalc(container); break;
+        case 'inspection': renderQualityInspection(container); break;
+        case 'rejections': renderRejections(container); break;
+        case 'qcreport': renderQCReport(container); break;
+        case 'production': renderProductionRegister(container); break;
+        case 'customers': renderCustomers(container); break;
+        case 'exports': renderExports(container); break;
+        case 'calibration': renderCalibration(container); break;
+        case 'backup': renderBackup(container); break;
+        case 'settings': renderSettings(container); break;
+        case 'about': renderAbout(container); break;
+        default: renderHome(container);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateBellBadge();
+      renderView();
+    });
+  </script>
+</body>
+</html>
